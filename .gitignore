@@ -1,0 +1,6 @@
+pkg/
+check_run/
+drafts/
+__pycache__/
+*.pyc
+PROMPT.md

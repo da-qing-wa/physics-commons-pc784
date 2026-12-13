@@ -1,0 +1,5 @@
+F12-favouring corner: w_A - w_B = +0.818181818197, T_U = 3.21256 s
+F34-favouring corner: w_A - w_B = -0.818181818184, T_U = 3.08791 s
+T_U over the 1024 corners: [0.551682, 65.8905] s
+T_U on 20000 random log-uniform points: [0.822175, 53.3374] s
+T_U at the log-midpoint of every interval: 5.67449 s, s = 0.118862

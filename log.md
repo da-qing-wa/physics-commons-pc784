@@ -17,9 +17,8 @@ All commands were run from the project root unless noted. `check_run/` holds a c
 
 ## 3. Where the overestimate comes from
 check.py computes, per leaf, s_hi = dD_hi / (1 + vA_lo + vB_lo + dC_lo + dD_lo), clipped at 1.
-Each factor is evaluated at its own worst endpoints. So vA_hi, dD_hi and dC_lo are exact
-extrema over the leaf, and the only real dependency loss is dD appearing twice (dD_hi on top,
-dD_lo below). vA appearing in both is negligible (vA ≤ 50 against dD ~ 1e7).
+The upper numerator uses dD_hi, but the denominator uses dD_lo and vA_lo. Both matter
+because dD contains vA. The separate vA term is small near the maximum.
 
 **Correction to my brief's orientation note.** The brief said d_D dominates, with d_C etc.
 around 1e2–1e3, so that sup s ≈ 1 − 1e-5. That is wrong: d_C = k_{U,F23}/k_{F23,U} ranges over
@@ -33,7 +32,7 @@ around 1e2–1e3, so that sup s ≈ 1 − 1e-5. That is wrong: d_C = k_{U,F23}/k
   show no sign numerically; the analytic argument covers them.
 - Maximizing corner (log10 k): U→F12 6.3, U→F34 5.3, U→F23 5.1, F12→U −5.7, F34→U −3.6,
   F23→U −1.1, F12→F123 5.2, F123→F12 −0.17, F12→N 4.6, F34→N 5.8.
-- **sup s = 0.881134384602135** (exact rational arithmetic with 60-digit 10^x), so 1 − sup s = 0.1189.
+- **sup s = 0.881134384602135** (rounded, originally evaluated using 60-digit Decimal powers), so 1 − sup s = 0.1189.
 
 ## 5. Partition search
 Float mirror of the checker's leaf bound; best-first: split the leaf with the largest bound.
@@ -46,8 +45,8 @@ Float mirror of the checker's leaf bound; best-first: split the leaf with the la
   - "excess" (summed log-excess): 0.984016;
   - 2-step lookahead: 0.979639.
 - Key variants in best-first (`solver/variants.py`): sumlog 1.000766, max+0.5·min 0.996307,
-  max+0.1·min **0.971408**, max+0.02·min 0.971524. The good trees split only the four dD axes
-  (kUA, kAD, kDA, kAN); max depth is 21 (limit 32).
+  max+0.1·min **0.971408**, max+0.02·min 0.971524. The submitted tree splits kUA, kAD, kDA, kAN
+  and once on kUC. Its maximum depth is 21 (limit 32).
 - Scaling: the gap to the true sup falls slowly with the leaf count. Near the corner a leaf needs a
   total log-width in dD of ≈1–2 % across four axes, so closing the gap toward 0.881 would take far
   more than 4096 leaves under the checker's linear-midpoint bisection.
@@ -60,8 +59,8 @@ Float mirror of the checker's leaf bound; best-first: split the leaf with the la
 - Checker enclosures (hull over leaves): T_U ∈ [0.516915, 67.5467] s;
   w_A − w_B ∈ [−0.818182, 0.818182]; s ∈ [0.002357, 0.971408].
 
-## 7. Context numbers (`solver/observables_context.py`, output in context_output.txt; not certified)
-- Exact evaluation at two admissible corners: w_A − w_B = +0.818181818197 (kUA, kAN high; kUB, kBN low)
+## 7. Original context numbers (commit `76bb103`)
+- Approximate values at two admissible corners using rounded rate inputs: w_A − w_B = +0.818181818197 (kUA, kAN high; kUB, kBN low)
   and −0.818181818184 (the opposite). The route ranking **reverses** inside the box, so no uniform
   ranking holds; the checker's enclosure is tight to about 1e-10.
 - T_U over the 1024 corners ∈ [0.5517, 65.89] s; on 20,000 random points ∈ [0.822, 53.34] s; at the
@@ -74,3 +73,14 @@ Float mirror of the checker's leaf bound; best-first: split the leaf with the la
   increases the MFPT. This is the record value 1.
 - Stigler et al., Science 2011, https://doi.org/10.1126/science.1207598: **could not be opened**
   (science.org returned HTTP 403). The rate table was taken as transcribed in task.md.
+
+## 9. Review follow-up (2026-12-18)
+
+- In [#2729](https://github.com/OpenRSI-Foundation/physics-commons/issues/2729), Xinglang Zhang
+  and Zhiqing Cui identified the UC split and the precision issue. Converting a rounded power
+  to a fraction preserves only that approximation. The original trajectory records the initial claims.
+- Regenerated the original partition byte for byte and reproduced `check_output.txt`. The updated
+  `solve_output.txt` reports split counts. The rational corner check in `solver/observables_context.py`
+  reproduces all six rounded extrema in the review. See `context_output.txt` and the README.
+- Tested the reviewers' four-axis variant separately with the packaged checker. It gave L3 and
+  0.9713935309868247 locally. The accepted partition and verdict are unchanged.

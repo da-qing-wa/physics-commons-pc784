@@ -15,53 +15,88 @@ supremum is **sup s = 0.881134384602…**, attained at a corner of the box. So t
 
     {"valid": true, "level": "A", "milestone": "L3", "score": 0.9714083429328632, "objective": 0.9714083429328632, "improves_record": true, ...}
 
-Full line: `check_output.txt`. The checker's other enclosures (hulls over the leaves):
+The [accepted solution](https://github.com/OpenRSI-Foundation/physics-commons/issues/682)
+and its [checker output](check_output.txt) use the original partition, unchanged here.
+Thanks to Xinglang Zhang and Zhiqing Cui for
+[review #2729](https://github.com/OpenRSI-Foundation/physics-commons/issues/2729).
+They identified the fifth split axis and the rounding of the original corner inputs, and
+gave the whole-box argument below.
 
-| quantity | checker enclosure | context (not certified) |
-|---|---|---|
-| T_U (s) | [0.516915, 67.5467] | 1024 corners: [0.5517, 65.89]; log-midpoint 5.674 |
-| w_A − w_B | [−0.818182, +0.818182] | exact corner values +0.818181818197 and −0.818181818184 |
-| s | [0.002357, 0.971408] | true sup 0.881134 |
+## Whole-box extrema
 
-The route weights admit **no uniform ranking**. At two admissible corners, w_A − w_B has opposite
-signs (exact rational evaluation in `solver/observables_context.py`), so the final entry via F12 or
-via F34 dominates depending on the rates.
+The checker encloses the model on each leaf. A separate corner calculation gives the sharp
+extrema below, **rounded to 15 decimal places**. The corner bits follow the task table in order
+(0 low, 1 high). See [context_output.txt](context_output.txt).
 
-**Scope; please read.** This improvement is small and model-specific. Bao & Liang's bound is
+| Quantity | Minimizing corner | Minimum | Maximizing corner | Maximum |
+|---|---|---:|---|---:|
+| Sensitivity s | `0111000110` | 0.002448697127261 | `1000111001` | 0.881134384602135 |
+| T_U (seconds) | `1100010111` | 0.551681922575831 | `0011101000` | 65.890505993104784 |
+| w_A − w_B | `0101000001` | −0.818181818383325 | `1000100010` | 0.818181818345794 |
+
+Write A, B, C, D, N for F12, F34, F23, F123, F1234. In task order let
+(a, b, c, r, q, t, d, e, f, g) denote rates for UA, UB, UC, AU, BU, CU, AD, DA, AN, BN.
+Here q is the review’s B→U rate. Set R = r + f and S = q + g. Clearing denominators in the task formulas gives
+
+    H = (t+c)eRS + a(d+e)tS + betR
+    X = afS,  Y = bgR
+    s = adtS/H,  T_U = H/[et(X+Y)],  w_A = X/(X+Y).
+
+Each numerator and denominator is affine in each rate separately. With the other rates fixed,
+each ratio is linear fractional with positive denominator, so it is monotone or constant.
+Starting at a maximum or minimum, one can move each rate to an endpoint in turn
+while preserving that extreme value.
+The same holds for w_A − w_B = 2w_A − 1, which is independent of c, t, d and e. Its signs
+show that **the route ranking reverses**. The original two examples show the sign change without attaining the extrema.
+
+The original `Fraction` conversion preserved rounded Decimal powers. To bound the specified
+rates, `solver/observables_context.py` uses Decimal to guess an integer u, then verifies
+u¹⁰⁰ ≤ `10^(3000+j)` < (u+1)¹⁰⁰ for each log endpoint j/100. Thus u and u+1 divided by 10³⁰
+bracket the rate. All polynomials above have nonnegative coefficients, so evaluating at
+the low and high ends bounds each polynomial. Dividing opposite bounds gives rational
+enclosures at all 1,024 corners. The script checks separation from competing corners and
+requires both ends of each extremal enclosure to round to the same displayed value.
+
+**Scope.** This improvement is small and model-specific. Bao & Liang's bound is
 universal over all Markov chains and directed rates. Beating it on one fixed six-state model with
 fixed rate intervals says nothing about the folding-mechanism question that PC-784 poses. The
-certified number is also limited by the checker's interval arithmetic, not by the physics (see
-Method).
+gap between the certified bound and the true maximum comes from interval arithmetic.
 
 ## Method
 
 1. **Closed form and true sup** (`solver/solve_pc784.py`). With task.md's definitions,
    1/s − 1 = (1 + v_B + d_C)/d_D + k_{D,A}/k_{A,D}. So s is monotone in every rate: it increases in
    k_{U,A}, k_{A,D}, k_{B,U}, k_{B,N} and k_{C,U}, and decreases in the others. The sup is therefore
-   at one corner, evaluated in exact rationals (10^x to 60 digits): 0.881134384602135. A random
-   gradient-sign check on 20,000 points confirms the signs. Note that d_C (10^6.2 … 10^7.4) is
-   comparable to d_D (≤ 1.2×10⁷), which is why sup s is well below 1.
-2. **Where the checker loses.** On a leaf the checker bounds s by
-   d_D,hi / (1 + v_A,lo + v_B,lo + d_C,lo + d_D,lo). Every term is an exact extremum except that
-   d_D appears twice. The overestimate is therefore set by the spread of d_D = k_{U,A} k_{A,D} /
-   ((k_{A,U}+k_{A,N}) k_{D,A}) over the leaf, which spans four rate axes. Splitting the d_C axes
-   cannot help the worst leaves, which sit at d_C's minimum.
-3. **Partition.** Best-first greedy on a floating-point mirror of that leaf bound: repeatedly split
-   the leaf with the largest unclipped bound, along the axis minimizing max(child) + 0.1·min(child),
-   until there are 4,096 leaves. The resulting tree splits only the four d_D axes, with max depth 21.
+   at one corner. The 20,000-point finite-difference check resolves eight signs. The identity
+   also proves the signs for k_{A,U} and k_{B,U}, which fall below the numerical threshold.
+2. **Where the checker loses precision.** Before clipping at 1 the upper bound is
+   d_D,hi / (1 + v_A,lo + v_B,lo + d_C,lo + d_D,lo). The numerator uses high d_D while the
+   denominator uses low d_D and low v_A, even though d_D = v_A k_{A,D}/k_{D,A}. Both shared
+   terms contribute. Of the five rates in d_D, k_{A,U} is tiny compared with k_{A,N}.
+3. **Partition.** The greedy search repeatedly splits the leaf with the largest raw float bound
+   along the axis minimizing max(child) + 0.1·min(child). The 4,096 leaves reach depth 21.
+   The 4,095 splits cover **five axes**. There are 1,119 on UA, 1,084 on AN, 983 on DA,
+   908 on AD and one on UC at `101001010111001001` (0 left, 1 right). Splitting UC leaves
+   the worse child bound unchanged but can improve the second term of the search key.
    Alternatives that were tried and did worse are listed in `log.md` (target-driven DFS with four
-   axis rules, lookahead, other keys: 0.9715–1.0008). The gap falls slowly with leaf count
-   (256 → 1.24, 1024 → 1.066, 4096 → 0.9714), because each leaf near the maximizing corner needs a
-   d_D spread of about 1–2 % across four axes.
-4. **Certification** is entirely by the official checker (exact rationals, outward rounding).
+   axis rules, lookahead, other keys).
+4. **Certification.** The official checker uses rational intervals and outward rounding.
+
+### Four-axis comparison from review #2729
+
+In a separate copy, replace the UC node above by its left child (a DA split). The upper
+ratio uses only the lower UC endpoint, so extending that subtree over the full UC interval
+preserves its upper bounds. Split the leaf at `101001010000011001` on UA. Running the packaged
+checker locally on this variant gave **0.9713935309868247** (L3, 4,096 leaves, depth 21).
+The accepted score for #682 remains **0.9714083429328632**.
 
 ## Files
 
 - `submission/partition.json`: the certificate (83,737 bytes, 4,096 leaves).
 - `check_output.txt`: official checker output on it.
-- `solver/solve_pc784.py`: true sup, monotonicity check, partition builder (writes the submission).
+- `solver/solve_pc784.py`: corner estimate, finite differences, partition builder (writes the submission).
 - `solver/target_search.py`, `solver/variants.py`: the alternative strategies compared.
-- `solver/observables_context.py`: route-reversal corners and sampled T_U (context only).
+- `solver/observables_context.py`: rational corner bounds and T_U samples.
 - `solve_output.txt`, `context_output.txt`: their outputs. `log.md`: work log, including what failed.
 - `trace/trajectory.md`: redacted agent trajectory.
 
@@ -71,7 +106,7 @@ Method).
     python3 -I solver/solve_pc784.py submission 4096          # ~1 min, standard library only
     mkdir -p check_run && cp -r <pkg>/tasks/PC-000784/tests/verifier/* check_run/
     cd check_run && python3 -I check.py "$PWD/../submission"   # last JSON line = verdict
-    python3 -I ../solver/observables_context.py                # context numbers
+    python3 -I ../solver/observables_context.py                # whole-box extrema and samples
 
 ## Sources
 

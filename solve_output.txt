@@ -1,5 +1,6 @@
 maximizing corner (log10 k): {'U_to_F12': 6.3, 'U_to_F34': 5.3, 'U_to_F23': 5.1, 'F12_to_U': -5.7, 'F34_to_U': -3.6, 'F23_to_U': -1.1, 'F12_to_F123': 5.2, 'F123_to_F12': -0.17, 'F12_to_F1234': 4.6, 'F34_to_F1234': 5.8}
-true sup s = 0.881134384602135  (1 - sup s = 1.188656e-01)
-monotonicity signs of ds/dk on 20000 random points: {'U_to_F12': [1], 'U_to_F34': [-1], 'U_to_F23': [-1], 'F12_to_U': [], 'F34_to_U': [], 'F23_to_U': [1], 'F12_to_F123': [1], 'F123_to_F12': [-1], 'F12_to_F1234': [-1], 'F34_to_F1234': [1]}
+sup s (approx.) = 0.881134384602135  (1 - sup s = 1.188656e-01)
+finite-difference signs on 20000 random points ([] = unresolved): {'U_to_F12': [1], 'U_to_F34': [-1], 'U_to_F23': [-1], 'F12_to_U': [], 'F34_to_U': [], 'F23_to_U': [1], 'F12_to_F123': [1], 'F123_to_F12': [-1], 'F12_to_F1234': [-1], 'F34_to_F1234': [1]}
 greedy partition: 4096 leaves, float bound 0.971408342932863, gap to sup 9.027e-02
+splits (max depth 21): {'U_to_F12': 1119, 'F12_to_F1234': 1084, 'F123_to_F12': 983, 'F12_to_F123': 908, 'U_to_F23': 1}
 wrote submission/partition.json 83737 bytes

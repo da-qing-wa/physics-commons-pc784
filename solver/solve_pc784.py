@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """PC-784: certified upper bound on s = d ln T_U / d ln k_{F12->F123} by box partition.
 
-1. Computes the true sup of s over the rate box (exact rationals at the maximizing corner)
+1. Estimates the supremum of s at the analytically maximizing corner
    and checks monotonicity of s in every rate numerically on random points.
 2. Builds a bisection tree by best-first greedy refinement: repeatedly split the leaf with
-   the largest certified bound, along the rate axis whose split minimizes
+   the largest raw bound, along the rate axis whose split minimizes
    max(child bounds) + 0.1 * min(child bounds). The leaf bound mirrors the task's interval evaluation (task.md, "Certificate and
-   scoring"): s_hi = dD_hi / (1 + vA_lo + vB_lo + dC_lo + dD_lo), clipped at 1.
+   scoring"): s_hi = dD_hi / (1 + vA_lo + vB_lo + dC_lo + dD_lo) before clipping at 1.
 3. Writes partition.json. The official checker is the final judge (exact rationals).
 
 Usage: python3 solve_pc784.py OUTDIR [max_leaves]
@@ -15,7 +15,7 @@ import heapq
 import json
 import random
 import sys
-from fractions import Fraction
+from collections import Counter
 
 # log10(rate / s^-1) intervals, task.md table (Stigler et al. 2011, Table 2).
 LOGS = {
@@ -35,7 +35,7 @@ MAX_DEPTH = 32
 
 
 def s_point(k):
-    """Exact (or float) s at one rate point, from the task.md formulas."""
+    """Sensitivity at one rate point, from the task.md formulas."""
     vA = k["U_to_F12"] / (k["F12_to_U"] + k["F12_to_F1234"])
     vB = k["U_to_F34"] / (k["F34_to_U"] + k["F34_to_F1234"])
     dC = k["U_to_F23"] / k["F23_to_U"]
@@ -69,14 +69,13 @@ UP_AXES = {"U_to_F12", "F12_to_F123", "F34_to_U", "F34_to_F1234", "F23_to_U"}
 
 
 def true_sup():
-    """s is monotone in each rate (see README); the sup sits at the corner that takes the
-    upper end on UP_AXES and the lower end elsewhere. 10**x is evaluated with 60-digit
-    Decimal, far beyond any digit reported."""
-    from decimal import Decimal, getcontext
-    getcontext().prec = 60
+    """Approximate the corner value. See observables_context.py for rigorous bounds."""
+    from decimal import Decimal, localcontext
     xs = {a: (hi if a in UP_AXES else lo) for a, (lo, hi) in LOGS.items()}
-    corner = {a: Fraction(Decimal(10) ** Decimal(str(x))) for a, x in xs.items()}
-    return xs, s_point(corner)
+    with localcontext() as ctx:
+        ctx.prec = 60
+        corner = {a: Decimal(10) ** Decimal(str(x)) for a, x in xs.items()}
+        return xs, s_point(corner)
 
 
 def monotonicity_check(n=20000, seed=1):
@@ -104,6 +103,8 @@ def build(max_leaves):
     heap = [(-leaf_bound(root), 0, 0, root, root_node)]
     counter = 1
     frozen = []  # leaves at max depth
+    counts = Counter()
+    max_depth = 0
     nleaves = 1
     while nleaves < max_leaves and heap:
         negb, _, depth, box, node = heapq.heappop(heap)
@@ -120,11 +121,13 @@ def build(max_leaves):
         _, a, l, r, bl, br = best
         ln, rn = [None], [None]
         node[:] = [a, ln, rn]
+        counts[a] += 1
+        max_depth = max(max_depth, depth + 1)
         heapq.heappush(heap, (-bl, counter, depth + 1, l, ln)); counter += 1
         heapq.heappush(heap, (-br, counter, depth + 1, r, rn)); counter += 1
         nleaves += 1
     worst = max([-h[0] for h in heap] + [f[0] for f in frozen])
-    return root_node, nleaves, worst
+    return root_node, nleaves, worst, counts, max_depth
 
 
 def to_json(node):
@@ -138,13 +141,14 @@ def main():
     max_leaves = int(sys.argv[2]) if len(sys.argv) > 2 else 4096
     xs, s_star = true_sup()
     print("maximizing corner (log10 k):", {a: xs[a] for a in AXES})
-    print(f"true sup s = {float(s_star):.15f}  (1 - sup s = {float(1 - s_star):.6e})")
+    print(f"sup s (approx.) = {s_star:.15f}  (1 - sup s = {float(1 - s_star):.6e})")
     signs = monotonicity_check()
-    print("monotonicity signs of ds/dk on 20000 random points:",
+    print("finite-difference signs on 20000 random points ([] = unresolved):",
           {a: sorted(v) for a, v in signs.items()})
-    tree, n, worst = build(max_leaves)
+    tree, n, worst, counts, max_depth = build(max_leaves)
     print(f"greedy partition: {n} leaves, float bound {worst:.15f}, "
           f"gap to sup {worst - float(s_star):.3e}")
+    print(f"splits (max depth {max_depth}): {dict(counts.most_common())}")
     import os
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "partition.json"), "w") as f:
